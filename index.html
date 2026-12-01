@@ -2066,6 +2066,156 @@
   .filter-chip[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
   .filter-chip:hover:not([aria-pressed="true"]) { border-color: var(--gold); color: var(--ink); }
 
+  .empaque-mode-tabs {
+    display: inline-flex;
+    background: var(--paper);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 3px;
+    gap: 3px;
+  }
+  .empaque-mode-btn {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 6px 13px;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: all .15s;
+    font-family: inherit;
+    white-space: nowrap;
+  }
+  .empaque-mode-btn:hover:not(.active) {
+    color: var(--ink);
+    background: rgba(0,0,0,.04);
+  }
+  .empaque-mode-btn.active {
+    background: var(--ink);
+    color: #fff;
+    box-shadow: 0 1px 3px rgba(0,0,0,.12);
+  }
+
+  .empaque-modelo-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+    margin-bottom: 16px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.04);
+  }
+  .empaque-modelo-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 14px 18px;
+    background: #fbfcfd;
+    border-bottom: 1px solid var(--border);
+  }
+  .empaque-modelo-title {
+    font-size: 16px;
+    font-weight: 800;
+    color: var(--ink);
+    letter-spacing: -0.01em;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .empaque-modelo-kpis {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .empaque-kpi-pill {
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 10px;
+    background: var(--paper);
+    color: var(--ink);
+    border: 1px solid var(--border);
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .empaque-modelo-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  .empaque-modelo-table th {
+    background: #f8fafc;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  .empaque-modelo-table td {
+    padding: 10px 12px;
+    border-bottom: 1px solid #edf1f3;
+    vertical-align: middle;
+  }
+  .empaque-color-row {
+    cursor: pointer;
+    transition: background .12s;
+  }
+  .empaque-color-row:hover {
+    background: #f8fafc;
+  }
+  .empaque-color-row.expanded {
+    background: #f1f5f9;
+  }
+  .empaque-num {
+    text-align: right;
+    font-family: 'IBM Plex Mono', monospace;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .empaque-modelo-total td {
+    background: #f0fdf4;
+    border-top: 2px solid #bbf7d0;
+    border-bottom: none;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .empaque-color-ops-row td {
+    background: #f8fafc;
+    padding: 10px 16px 14px 28px;
+    border-bottom: 1px solid var(--border);
+  }
+  .empaque-model-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .empaque-model-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 13px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    cursor: pointer;
+    font-size: 12.5px;
+    font-family: inherit;
+    transition: all .15s;
+  }
+  .empaque-model-chip:hover {
+    border-color: var(--accent);
+    background: #f0fdfa;
+    transform: translateY(-1px);
+  }
+
   .talla-table { width: 100%; border-collapse: collapse; font-size: 11.5px; margin-top: 4px; }
   .talla-table th {
     background: transparent; color: var(--muted); padding: 7px 10px; text-align: center;
@@ -3913,6 +4063,8 @@ function renderPlanSemana(data) {
 let _empaqueData = null;       // respuesta cruda de la API (se guarda para filtrar sin recargar)
 let _empaqueFiltro = "all";    // all | Pendiente | Completo
 let _empaqueQuery = "";
+let _empaqueModo = "pedido";   // "pedido" | "modelo"
+let _empaqueModeloQuery = "";
 
 const OP_MIN_EMPAQUE = 3354;
 
@@ -4013,6 +4165,10 @@ function cargarRecepcionEmpaque(forzarLive = false) {
       };
       _empaqueFiltro = "all";
       _empaqueQuery = "";
+      if (!forzarLive) {
+        _empaqueModo = "pedido";
+        _empaqueModeloQuery = "";
+      }
       renderRecepcionEmpaque();
     })
     .catch(err => {
@@ -4021,15 +4177,59 @@ function cargarRecepcionEmpaque(forzarLive = false) {
     });
 }
 
+function _empaqueFmtDocenas(pares) {
+  const d = (Number(pares) || 0) / 12;
+  return Number.isInteger(d) ? String(d) : Number(d.toFixed(2)).toString();
+}
+
+function _empaqueSetModo(modo) {
+  _empaqueModo = modo === "modelo" ? "modelo" : "pedido";
+  document.querySelectorAll(".empaque-mode-btn").forEach(b => {
+    b.classList.toggle("active", b.dataset.modo === _empaqueModo);
+  });
+  const pedWrap = document.getElementById("empaqueSearchPedidoWrap");
+  const modWrap = document.getElementById("empaqueSearchModeloWrap");
+  if (pedWrap) pedWrap.style.display = _empaqueModo === "pedido" ? "block" : "none";
+  if (modWrap) modWrap.style.display = _empaqueModo === "modelo" ? "block" : "none";
+  _empaqueRenderContenido();
+  if (_empaqueModo === "modelo") {
+    setTimeout(() => document.getElementById("empaqueModeloInput")?.focus(), 30);
+  }
+}
+
+function _empaqueSetModeloQuery(val) {
+  _empaqueModeloQuery = val || "";
+  const clearBtn = document.getElementById("empaqueModeloClearBtn");
+  if (clearBtn) clearBtn.style.display = _empaqueModeloQuery.trim() ? "flex" : "none";
+  _empaqueRenderContenido();
+}
+
+function _empaqueSeleccionarModelo(nombre) {
+  _empaqueModeloQuery = nombre || "";
+  const inp = document.getElementById("empaqueModeloInput");
+  if (inp) inp.value = _empaqueModeloQuery;
+  const clearBtn = document.getElementById("empaqueModeloClearBtn");
+  if (clearBtn) clearBtn.style.display = _empaqueModeloQuery.trim() ? "flex" : "none";
+  _empaqueRenderContenido();
+}
+
+function _empaqueRenderContenido() {
+  if (_empaqueModo === "modelo") {
+    _empaqueRenderPorModelo();
+  } else {
+    _empaqueRenderTree();
+  }
+}
+
 function _empaqueSetFiltro(el) {
   document.querySelectorAll("#empaqueChips .filter-chip").forEach(c => c.setAttribute("aria-pressed", "false"));
   el.setAttribute("aria-pressed", "true");
   _empaqueFiltro = el.dataset.f;
-  _empaqueRenderTree();
+  _empaqueRenderContenido();
 }
 function _empaqueSetQuery(val) {
   _empaqueQuery = val;
-  _empaqueRenderTree();
+  _empaqueRenderContenido();
 }
 
 function _empaqueFormatearFecha(f) {
@@ -4200,9 +4400,332 @@ function _empaqueRenderTree() {
     : `<div class="estado-msg">No hay resultados para este filtro/búsqueda.</div>`;
 }
 
+function _empaqueToggleColorOps(rowId, trEl) {
+  const detailRow = document.getElementById(rowId);
+  if (!detailRow) return;
+  const isOpen = detailRow.style.display !== "none";
+  detailRow.style.display = isOpen ? "none" : "table-row";
+  if (trEl) {
+    trEl.classList.toggle("expanded", !isOpen);
+    const chev = trEl.querySelector(".empaque-color-chev");
+    if (chev) chev.textContent = isOpen ? "▸" : "▾";
+  }
+}
+
+function _empaqueRenderPorModelo() {
+  const container = document.getElementById("empaqueTree");
+  if (!container) return;
+
+  const baseFiltrados = (_empaqueData && _empaqueData.registros ? _empaqueData.registros : []).filter(r => {
+    if (_empaqueFiltro !== "all" && r.estado !== _empaqueFiltro) return false;
+    return true;
+  });
+
+  // Agrupar todos los registros filtrados por modelo
+  const byModelo = {};
+  baseFiltrados.forEach(r => {
+    const mod = String(r.modelo || "").trim().toUpperCase();
+    if (!mod) return;
+    (byModelo[mod] = byModelo[mod] || []).push(r);
+  });
+  const modelosDisponibles = Object.keys(byModelo).sort();
+
+  const q = (_empaqueModeloQuery || "").trim().toUpperCase();
+
+  if (!q) {
+    if (modelosDisponibles.length === 0) {
+      container.innerHTML = `<div class="estado-msg">No hay modelos disponibles para el filtro seleccionado.</div>`;
+      return;
+    }
+    const chipsHtml = modelosDisponibles.map(mod => {
+      const list = byModelo[mod];
+      const ped = list.reduce((s, r) => s + (r.totalPedido || 0), 0);
+      const ent = list.reduce((s, r) => s + (r.totalRecibido || 0), 0);
+      const pct = ped > 0 ? Math.round(100 * ent / ped) : 100;
+      const safeMod = mod.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+      return `
+        <button type="button" class="empaque-model-chip" onclick="_empaqueSeleccionarModelo('${safeMod}')">
+          <span style="font-weight:700;color:var(--ink);">${mod}</span>
+          <span style="font-size:11px;font-weight:700;color:${_colorAvance(pct)};">${pct}%</span>
+          <span style="font-size:11px;color:var(--muted);">${_empaqueFmtDocenas(ent)} / ${_empaqueFmtDocenas(ped)} doc</span>
+        </button>`;
+    }).join("");
+
+    container.innerHTML = `
+      <div class="card">
+        <div style="font-size:14px;font-weight:700;color:var(--ink);margin-bottom:4px;">👟 Resumen de Empaque por Modelo</div>
+        <div style="font-size:12.5px;color:var(--muted);">
+          Escribe el nombre del modelo arriba o haz clic en uno de la lista (${modelosDisponibles.length} modelos) para ver sus órdenes resumidas por color en <strong>pares</strong> y <strong>docenas</strong>.
+        </div>
+        <div class="empaque-model-chips">${chipsHtml}</div>
+      </div>`;
+    return;
+  }
+
+  const exactMatch = modelosDisponibles.find(m => m === q);
+  const modelosMatch = exactMatch ? [exactMatch] : modelosDisponibles.filter(m => m.includes(q));
+
+  if (modelosMatch.length === 0) {
+    container.innerHTML = `<div class="estado-msg">No se encontró ningún modelo que coincida con "<b>${_empaqueModeloQuery.replace(/</g, "&lt;")}</b>".</div>`;
+    return;
+  }
+
+  const cardsHtml = modelosMatch.map((modelo, mIdx) => {
+    const modelRows = byModelo[modelo] || [];
+    const totPedido = modelRows.reduce((s, r) => s + (r.totalPedido || 0), 0);
+    const totEntregado = modelRows.reduce((s, r) => s + (r.totalRecibido || 0), 0);
+    const totPendiente = totPedido - totEntregado;
+    const totPct = totPedido > 0 ? Math.round(100 * totEntregado / totPedido) : 100;
+    const safeMod = modelo.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+
+    const byColor = {};
+    modelRows.forEach(r => {
+      const c = String(r.color || "SIN COLOR").trim().toUpperCase();
+      (byColor[c] = byColor[c] || []).push(r);
+    });
+    const colores = Object.keys(byColor).sort();
+
+    const colorRowsHtml = colores.map((color, cIdx) => {
+      const colorOps = byColor[color].slice().sort((a, b) => Number(a.op) - Number(b.op));
+      const ped = colorOps.reduce((s, r) => s + (r.totalPedido || 0), 0);
+      const ent = colorOps.reduce((s, r) => s + (r.totalRecibido || 0), 0);
+      const pend = ped - ent;
+      const pct = ped > 0 ? Math.round(100 * ent / ped) : 100;
+
+      let comp = 0, incomp = 0, sinIng = 0;
+      colorOps.forEach(r => {
+        const rp = r.totalPedido || 0;
+        const rr = r.totalRecibido || 0;
+        if (rp === 0 || rr >= rp) comp++;
+        else if (rr > 0) incomp++;
+        else sinIng++;
+      });
+      const estadoParts = [];
+      if (comp > 0) estadoParts.push(`<span style="color:var(--ok);">${comp} comp.</span>`);
+      if (incomp > 0) estadoParts.push(`<span style="color:var(--warn);">${incomp} inc.</span>`);
+      if (sinIng > 0) estadoParts.push(`<span style="color:var(--muted);">${sinIng} s/i</span>`);
+
+      const rowId = `empaque-cops-${mIdx}-${cIdx}`;
+      const opsHtml = colorOps.map(r => {
+        const tallasHtml = (r.tallas || []).map(t => {
+          if (t.pedido === 0) {
+            return `<tr><td>${t.talla}</td><td class="talla-sin" colspan="6">Sin pedido</td></tr>`;
+          }
+          const dif = (t.pedido || 0) - (t.totalRecibido || 0);
+          const difStyle = dif > 0
+            ? 'style="color:var(--danger);font-weight:700;"'
+            : dif < 0
+              ? 'style="color:var(--ok);font-weight:600;"'
+              : 'style="color:var(--muted);"';
+          return `<tr>
+            <td>${t.talla}</td><td>${t.pedido}</td>
+            <td>${t.recibidoA}</td><td>${t.recibidoB}</td><td>${t.recibidoC}</td>
+            <td><b>${t.totalRecibido}</b></td>
+            <td ${difStyle}>${dif}</td>
+          </tr>`;
+        }).join("");
+        const badgeProd = _badgeEstadoProd(r.estadoProduccion);
+        const qtyLabel = `${r.totalRecibido} / ${r.totalPedido} p (${_empaqueFmtDocenas(r.totalRecibido)} / ${_empaqueFmtDocenas(r.totalPedido)} doc)`;
+        return `
+          <div class="tree-node">
+            ${_treeRow("tree-row-op", `OP ${r.op} <span style="color:var(--muted);font-weight:400;">· pedido ${r.fechaPedido || "—"}</span>${badgeProd}`, qtyLabel, r.pct, { onclick: "toggleTreeNode(this)" })}
+            <div class="tree-children collapsed">
+              <table class="talla-table">
+                <tr><th>Talla</th><th>Pedido</th><th>A</th><th>B</th><th>C</th><th>Total</th><th>Diferencia</th></tr>
+                ${tallasHtml}
+              </table>
+            </div>
+          </div>`;
+      }).join("");
+
+      const pendColor = pend > 0 ? "var(--danger)" : pend < 0 ? "var(--ok)" : "var(--muted)";
+
+      return `
+        <tr class="empaque-color-row" onclick="_empaqueToggleColorOps('${rowId}', this)" title="Clic para ver las ${colorOps.length} OP(s) de este color">
+          <td style="font-weight:700;color:var(--ink);">
+            <span class="empaque-color-chev" style="display:inline-block;width:14px;color:var(--muted);">▸</span>
+            ${color}
+          </td>
+          <td style="text-align:center;">
+            <span style="font-weight:600;">${colorOps.length}</span>
+            <div style="font-size:10.5px;">${estadoParts.join(" · ")}</div>
+          </td>
+          <td class="empaque-num">${ped}</td>
+          <td class="empaque-num" style="color:var(--accent);">${ent}</td>
+          <td class="empaque-num" style="color:${pendColor};">${pend}</td>
+          <td class="empaque-num">${_empaqueFmtDocenas(ped)}</td>
+          <td class="empaque-num" style="color:var(--accent);">${_empaqueFmtDocenas(ent)}</td>
+          <td class="empaque-num" style="color:${pendColor};">${_empaqueFmtDocenas(pend)}</td>
+          <td style="text-align:right;min-width:110px;">
+            <div style="display:flex;align-items:center;justify-content:flex-end;gap:8px;">
+              <div style="width:48px;height:6px;background:#e2e8f0;border-radius:4px;overflow:hidden;">
+                <div style="width:${Math.min(pct, 100)}%;height:100%;background:${_colorAvance(pct)};"></div>
+              </div>
+              <span style="font-weight:700;color:${_colorAvance(pct)};min-width:36px;">${pct}%</span>
+            </div>
+          </td>
+        </tr>
+        <tr id="${rowId}" class="empaque-color-ops-row" style="display:none;">
+          <td colspan="9">
+            <div class="tree">${opsHtml}</div>
+          </td>
+        </tr>`;
+    }).join("");
+
+    return `
+      <div class="empaque-modelo-card">
+        <div class="empaque-modelo-header">
+          <div class="empaque-modelo-title">
+            <span>👟 ${modelo}</span>
+            <span style="font-size:11.5px;font-weight:600;color:var(--muted);">(${colores.length} ${colores.length === 1 ? "color" : "colores"} · ${modelRows.length} OPs)</span>
+          </div>
+          <div class="empaque-modelo-kpis">
+            <span class="empaque-kpi-pill">Pares: <b>${totEntregado}</b> / ${totPedido} <span style="color:var(--muted);">(Saldo: ${totPendiente})</span></span>
+            <span class="empaque-kpi-pill">Docenas: <b>${_empaqueFmtDocenas(totEntregado)}</b> / ${_empaqueFmtDocenas(totPedido)} doc <span style="color:var(--muted);">(Saldo: ${_empaqueFmtDocenas(totPendiente)})</span></span>
+            <span class="empaque-kpi-pill" style="color:${_colorAvance(totPct)};border-color:${_colorAvance(totPct)};background:#fff;">Avance: <b>${totPct}%</b></span>
+            <button type="button" onclick="descargarExcelEmpaqueModelo('${safeMod}')" title="Descargar Excel de ${modelo}"
+              style="display:inline-flex;align-items:center;gap:5px;padding:5px 11px;font-size:12px;font-weight:600;background:#107c41;color:#fff;border:none;border-radius:8px;cursor:pointer;">
+              📥 Excel
+            </button>
+          </div>
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="empaque-modelo-table">
+            <thead>
+              <tr>
+                <th style="text-align:left;">Color</th>
+                <th style="text-align:center;">OPs</th>
+                <th style="text-align:right;">Pedido (Pares)</th>
+                <th style="text-align:right;">Entregado (Pares)</th>
+                <th style="text-align:right;">Pendiente (Pares)</th>
+                <th style="text-align:right;">Pedido (Doc.)</th>
+                <th style="text-align:right;">Entregado (Doc.)</th>
+                <th style="text-align:right;">Pendiente (Doc.)</th>
+                <th style="text-align:right;">% Avance</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${colorRowsHtml}
+              <tr class="empaque-modelo-total">
+                <td>TOTAL ${modelo}</td>
+                <td style="text-align:center;">${modelRows.length} OPs</td>
+                <td class="empaque-num">${totPedido}</td>
+                <td class="empaque-num" style="color:var(--accent);">${totEntregado}</td>
+                <td class="empaque-num">${totPendiente}</td>
+                <td class="empaque-num">${_empaqueFmtDocenas(totPedido)}</td>
+                <td class="empaque-num" style="color:var(--accent);">${_empaqueFmtDocenas(totEntregado)}</td>
+                <td class="empaque-num">${_empaqueFmtDocenas(totPendiente)}</td>
+                <td style="text-align:right;color:${_colorAvance(totPct)};">${totPct}%</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>`;
+  }).join("");
+
+  container.innerHTML = cardsHtml;
+}
+
+function descargarExcelEmpaqueModelo(modelo) {
+  if (typeof XLSX === "undefined") {
+    alert("La librería de Excel (SheetJS) aún está cargando. Por favor reintente en unos segundos.");
+    return;
+  }
+  const registros = (_empaqueData && _empaqueData.registros ? _empaqueData.registros : []).filter(r => {
+    if (_empaqueFiltro !== "all" && r.estado !== _empaqueFiltro) return false;
+    return String(r.modelo || "").trim().toUpperCase() === String(modelo).trim().toUpperCase();
+  });
+  if (registros.length === 0) {
+    alert("No hay registros para exportar de este modelo.");
+    return;
+  }
+
+  const byColor = {};
+  registros.forEach(r => {
+    const c = String(r.color || "SIN COLOR").trim().toUpperCase();
+    (byColor[c] = byColor[c] || []).push(r);
+  });
+  const colores = Object.keys(byColor).sort();
+
+  const ws1Data = [
+    ["Color", "OPs", "Pedido (Pares)", "Entregado (Pares)", "Pendiente (Pares)", "Pedido (Doc.)", "Entregado (Doc.)", "Pendiente (Doc.)", "% Avance"]
+  ];
+  let totPed = 0, totEnt = 0;
+  colores.forEach(c => {
+    const ops = byColor[c];
+    const ped = ops.reduce((s, r) => s + (r.totalPedido || 0), 0);
+    const ent = ops.reduce((s, r) => s + (r.totalRecibido || 0), 0);
+    const pend = ped - ent;
+    const pct = ped > 0 ? ent / ped : 1;
+    totPed += ped;
+    totEnt += ent;
+    ws1Data.push([
+      c,
+      ops.length,
+      { t: "n", v: ped, z: "#,##0" },
+      { t: "n", v: ent, z: "#,##0" },
+      { t: "n", v: pend, z: "#,##0" },
+      { t: "n", v: Number((ped / 12).toFixed(2)), z: "#,##0.##" },
+      { t: "n", v: Number((ent / 12).toFixed(2)), z: "#,##0.##" },
+      { t: "n", v: Number((pend / 12).toFixed(2)), z: "#,##0.##" },
+      { t: "n", v: pct, z: "0.0%" }
+    ]);
+  });
+  const totPend = totPed - totEnt;
+  ws1Data.push([
+    "TOTAL " + modelo,
+    registros.length,
+    { t: "n", v: totPed, z: "#,##0" },
+    { t: "n", v: totEnt, z: "#,##0" },
+    { t: "n", v: totPend, z: "#,##0" },
+    { t: "n", v: Number((totPed / 12).toFixed(2)), z: "#,##0.##" },
+    { t: "n", v: Number((totEnt / 12).toFixed(2)), z: "#,##0.##" },
+    { t: "n", v: Number((totPend / 12).toFixed(2)), z: "#,##0.##" },
+    { t: "n", v: totPed > 0 ? totEnt / totPed : 1, z: "0.0%" }
+  ]);
+
+  const ws2Data = [
+    ["OP", "Fecha pedido", "Color", "Estado", "Pedido (Pares)", "Entregado (Pares)", "Pendiente (Pares)", "Pedido (Doc.)", "Entregado (Doc.)", "% Avance"]
+  ];
+  registros.slice().sort((a, b) => Number(a.op) - Number(b.op)).forEach(r => {
+    const ped = Number(r.totalPedido) || 0;
+    const ent = Number(r.totalRecibido) || 0;
+    const pend = ped - ent;
+    ws2Data.push([
+      Number(r.op),
+      r.fechaPedido || "",
+      String(r.color || "").trim().toUpperCase(),
+      r.estado || "",
+      { t: "n", v: ped, z: "#,##0" },
+      { t: "n", v: ent, z: "#,##0" },
+      { t: "n", v: pend, z: "#,##0" },
+      { t: "n", v: Number((ped / 12).toFixed(2)), z: "#,##0.##" },
+      { t: "n", v: Number((ent / 12).toFixed(2)), z: "#,##0.##" },
+      { t: "n", v: ped > 0 ? ent / ped : 1, z: "0.0%" }
+    ]);
+  });
+
+  const wb = XLSX.utils.book_new();
+  const ws1 = XLSX.utils.aoa_to_sheet(ws1Data);
+  ws1["!cols"] = [{ wch: 22 }, { wch: 8 }, { wch: 15 }, { wch: 17 }, { wch: 17 }, { wch: 14 }, { wch: 16 }, { wch: 16 }, { wch: 11 }];
+  XLSX.utils.book_append_sheet(wb, ws1, "Resumen por Color");
+
+  const ws2 = XLSX.utils.aoa_to_sheet(ws2Data);
+  ws2["!cols"] = [{ wch: 10 }, { wch: 14 }, { wch: 20 }, { wch: 12 }, { wch: 15 }, { wch: 17 }, { wch: 17 }, { wch: 14 }, { wch: 16 }, { wch: 11 }];
+  XLSX.utils.book_append_sheet(wb, ws2, "Detalle por OP");
+
+  const fechaHoy = new Date().toISOString().slice(0, 10);
+  const cleanMod = String(modelo).trim().replace(/[^a-zA-Z0-9_-]+/g, "_");
+  _descargarWorkbook(wb, `Empaque_${cleanMod}_${fechaHoy}.xlsx`);
+}
+
 function renderRecepcionEmpaque() {
   const data = _empaqueData;
   if (!data) return;
+
+  const modelosUnicos = [...new Set((data.registros || []).map(r => String(r.modelo || "").trim().toUpperCase()).filter(Boolean))].sort();
+  const datalistOptions = modelosUnicos.map(m => `<option value="${m}">`).join("");
+  const esModelo = _empaqueModo === "modelo";
 
   document.getElementById("result").innerHTML = `
     <div class="card" style="margin-bottom:18px;display:flex;gap:32px;flex-wrap:wrap;">
@@ -4216,15 +4739,26 @@ function renderRecepcionEmpaque() {
 
     <div class="card" style="margin-bottom:18px;">
       <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between;">
-        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;flex:1 1 320px;">
-          <div style="flex:1 1 220px;position:relative;">
-            <input type="text" placeholder="Buscar modelo, color u OP..." oninput="_empaqueSetQuery(this.value)"
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;flex:1 1 380px;">
+          <div class="empaque-mode-tabs">
+            <button type="button" class="empaque-mode-btn ${!esModelo ? 'active' : ''}" data-modo="pedido" onclick="_empaqueSetModo('pedido')">📅 Por Pedido</button>
+            <button type="button" class="empaque-mode-btn ${esModelo ? 'active' : ''}" data-modo="modelo" onclick="_empaqueSetModo('modelo')">👟 Por Modelo</button>
+          </div>
+          <div id="empaqueSearchPedidoWrap" style="display:${!esModelo ? 'block' : 'none'};flex:1 1 200px;position:relative;">
+            <input type="text" placeholder="Buscar modelo, color u OP..." value="${_empaqueQuery.replace(/"/g, '&quot;')}" oninput="_empaqueSetQuery(this.value)"
               style="width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:9px;font-size:13px;background:var(--paper);">
           </div>
+          <div id="empaqueSearchModeloWrap" style="display:${esModelo ? 'block' : 'none'};flex:1 1 220px;position:relative;">
+            <input type="text" id="empaqueModeloInput" list="empaqueModelosDatalist" placeholder="Escribe o elige un modelo (ej: TAYLOR)..." value="${_empaqueModeloQuery.replace(/"/g, '&quot;')}" oninput="_empaqueSetModeloQuery(this.value)"
+              style="width:100%;padding:9px 32px 9px 12px;border:1px solid var(--border);border-radius:9px;font-size:13px;background:var(--paper);">
+            <button type="button" id="empaqueModeloClearBtn" onclick="_empaqueSeleccionarModelo('')" title="Limpiar modelo"
+              style="display:${_empaqueModeloQuery.trim() ? 'flex' : 'none'};position:absolute;right:8px;top:50%;transform:translateY(-50%);border:none;background:#e2e8f0;color:#475569;width:20px;height:20px;border-radius:50%;cursor:pointer;align-items:center;justify-content:center;font-size:12px;font-weight:700;">×</button>
+            <datalist id="empaqueModelosDatalist">${datalistOptions}</datalist>
+          </div>
           <div id="empaqueChips" style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button class="filter-chip" data-f="all" aria-pressed="true" onclick="_empaqueSetFiltro(this)">Todos</button>
-            <button class="filter-chip" data-f="Pendiente" aria-pressed="false" onclick="_empaqueSetFiltro(this)">Pendiente</button>
-            <button class="filter-chip" data-f="Completo" aria-pressed="false" onclick="_empaqueSetFiltro(this)">Completo</button>
+            <button class="filter-chip" data-f="all" aria-pressed="${_empaqueFiltro === 'all'}" onclick="_empaqueSetFiltro(this)">Todos</button>
+            <button class="filter-chip" data-f="Pendiente" aria-pressed="${_empaqueFiltro === 'Pendiente'}" onclick="_empaqueSetFiltro(this)">Pendiente</button>
+            <button class="filter-chip" data-f="Completo" aria-pressed="${_empaqueFiltro === 'Completo'}" onclick="_empaqueSetFiltro(this)">Completo</button>
           </div>
         </div>
 
@@ -4278,7 +4812,7 @@ function renderRecepcionEmpaque() {
     <div class="tree" id="empaqueTree"></div>
   `;
 
-  _empaqueRenderTree();
+  _empaqueRenderContenido();
 }
 
 // ═══════════════════════════════════════════════
