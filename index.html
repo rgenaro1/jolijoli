@@ -4925,15 +4925,16 @@ function _generarReporteExcelEmpaqueWorkbook(registrosRaw, opciones = {}) {
   const opMin = opciones.opMin !== undefined ? Number(opciones.opMin) : 3354;
   const soloConFecha = opciones.soloConFecha !== false;
   const soloSandalias = !!opciones.soloSandalias;
-  const MODELOS_SANDALIAS = new Set(["ADELE", "ARIANA", "AYXA", "DANA", "DEMI", "FERGIE", "LANA", "MADONA", "RIHANNA", "SABRINA", "TAYLOR"]);
+  const MODELOS_SANDALIAS = new Set(["ADELE", "ARIANA", "AURORA", "AYXA", "DANA", "DEMI", "FERGIE", "LANA", "MADONA", "RIHANNA", "SABRINA", "TAYLOR"]);
 
   const validos = (registrosRaw || []).filter(r => {
     const op = Number(r.op);
     const fp = (r.fechaPedido || "").trim();
     const mod = (r.modelo || "").trim().toUpperCase();
+    const tipo = String(r.tipo || "").trim().toUpperCase();
     const opOk = isNaN(opMin) || op >= opMin;
     const fechaOk = !soloConFecha || (fp !== "" && fp !== "-");
-    const sandaliaOk = !soloSandalias || MODELOS_SANDALIAS.has(mod);
+    const sandaliaOk = !soloSandalias || (tipo ? tipo.includes("SANDALIA") : MODELOS_SANDALIAS.has(mod));
     return opOk && fechaOk && sandaliaOk;
   });
 
