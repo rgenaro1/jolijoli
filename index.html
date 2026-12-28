@@ -4094,20 +4094,64 @@ function _badgeEstadoProd(estado) {
   return `<span class="badge-estado-prod" style="background:${bg};color:${color};border:1px solid ${border};">${icon} ${estado}</span>`;
 }
 
+function _parsearFechasRecepcionCSV(csvText) {
+  const mapaRaw = {};
+  if (!csvText) return {};
+  const lines = csvText.split(/\r?\n/);
+  for (let i = 1; i < lines.length; i++) {
+    const line = lines[i];
+    if (!line) continue;
+    const cols = line.split(",");
+    let fecha = (cols[0] || "").trim().replace(/^"|"$/g, "").trim();
+    const op = (cols[1] || "").trim().replace(/^"|"$/g, "").trim();
+    if (!fecha || !op) continue;
+    const parts = fecha.split("/");
+    if (parts.length === 3) {
+      const d = parts[0].padStart(2, "0");
+      const m = parts[1].padStart(2, "0");
+      const y = parts[2];
+      fecha = `${d}/${m}/${y}`;
+    }
+    if (!mapaRaw[op]) mapaRaw[op] = new Set();
+    mapaRaw[op].add(fecha);
+  }
+  const mapa = {};
+  Object.keys(mapaRaw).forEach(op => {
+    const todas = [...mapaRaw[op]].sort((a, b) => _empaqueParseFecha(a) - _empaqueParseFecha(b));
+    mapa[op] = { ultima: todas[todas.length - 1], todas };
+  });
+  return mapa;
+}
+
+function _badgeFechaRecepcion(r) {
+  if (!r || (Number(r.totalRecibido) || 0) <= 0 || !r.fechaRecepcion) return "";
+  const todas = r.fechasRecepcion || [r.fechaRecepcion];
+  if (todas.length > 1) {
+    const extra = todas.length - 1;
+    return `<span class="badge-estado-prod" title="Fechas de recepción: ${todas.join(', ')}" style="background:#f0fdfa;color:#0f766e;border:1px solid #99f6e4;">📥 Rec. ${r.fechaRecepcion} (+${extra})</span>`;
+  }
+  return `<span class="badge-estado-prod" title="Fecha de recepción en empaque: ${r.fechaRecepcion}" style="background:#f0fdfa;color:#0f766e;border:1px solid #99f6e4;">📥 Rec. ${r.fechaRecepcion}</span>`;
+}
+
 function cargarRecepcionEmpaque(forzarLive = false) {
   document.getElementById("result").innerHTML = `
     <div class="estado-msg"><div class="spinner"></div>Cruzando pedido vs. recepción...</div>`;
 
   Promise.all([
     fetchConCache("recepcionEmpaque", VIEWS.recepcionEmpaque.buildUrl(), forzarLive),
-    fetchConCache("arbolPedidos", VIEWS.arbol.buildUrl(), forzarLive).catch(() => null)
+    fetchConCache("arbolPedidos", VIEWS.arbol.buildUrl(), forzarLive).catch(() => null),
+    fetch("https://docs.google.com/spreadsheets/d/14wkIgdzf8Jl0iISiB1AhWvG2fTNVSC5R7QTmu4-DmKU/export?format=csv&gid=1690596758")
+      .then(r => r.ok ? r.text() : "")
+      .catch(() => "")
   ])
-    .then(([data, arbolData]) => {
+    .then(([data, arbolData, recepcionCsv]) => {
       if (data && data.error) {
         document.getElementById("result").innerHTML = `
           <div class="estado-msg error">⚠️ ${data.error}</div>`;
         return;
       }
+
+      const mapaFechasRecepcion = _parsearFechasRecepcionCSV(recepcionCsv);
 
       // Crear mapa de OP -> Estado de producción (Columna N)
       const mapaEstadosOP = {};
@@ -4130,10 +4174,16 @@ function cargarRecepcionEmpaque(forzarLive = false) {
         const opValida = Number(r.op) >= OP_MIN_EMPAQUE;
         const fechaValida = r.fechaPedido && r.fechaPedido.trim() !== "" && r.fechaPedido.trim() !== "-";
         return opValida && fechaValida;
-      }).map(r => ({
-        ...r,
-        estadoProduccion: mapaEstadosOP[String(r.op).trim()] || ""
-      }));
+      }).map(r => {
+        const opKey = String(r.op).trim();
+        const recInfo = mapaFechasRecepcion[opKey];
+        return {
+          ...r,
+          estadoProduccion: mapaEstadosOP[opKey] || "",
+          fechaRecepcion: recInfo ? recInfo.ultima : "",
+          fechasRecepcion: recInfo ? recInfo.todas : []
+        };
+      });
 
       const totalOps = registrosValidos.length;
       const opsPendientes = registrosValidos.filter(r => r.estado === "Pendiente").length;
@@ -4361,10 +4411,11 @@ function _empaqueRenderTree() {
           }).join("");
 
           const badgeProd = _badgeEstadoProd(r.estadoProduccion);
+          const badgeRec = _badgeFechaRecepcion(r);
 
           return `
             <div class="tree-node">
-              ${_treeRow("tree-row-op", `OP ${r.op} <span style="color:var(--muted);font-weight:400;">· pedido ${r.fechaPedido || "—"}</span>${badgeProd}`, `${r.totalRecibido} de ${r.totalPedido} pares`, r.pct, { onclick: "toggleTreeNode(this)" })}
+              ${_treeRow("tree-row-op", `OP ${r.op} <span style="color:var(--muted);font-weight:400;">· pedido ${r.fechaPedido || "—"}</span>${badgeProd}${badgeRec}`, `${r.totalRecibido} de ${r.totalPedido} pares`, r.pct, { onclick: "toggleTreeNode(this)" })}
               <div class="tree-children collapsed">
                 <table class="talla-table">
                   <tr><th>Talla</th><th>Pedido</th><th>A</th><th>B</th><th>C</th><th>Total</th><th>Diferencia</th></tr>
@@ -4525,10 +4576,11 @@ function _empaqueRenderPorModelo() {
           </tr>`;
         }).join("");
         const badgeProd = _badgeEstadoProd(r.estadoProduccion);
+        const badgeRec = _badgeFechaRecepcion(r);
         const qtyLabel = `${r.totalRecibido} / ${r.totalPedido} p (${_empaqueFmtDocenas(r.totalRecibido)} / ${_empaqueFmtDocenas(r.totalPedido)} doc)`;
         return `
           <div class="tree-node">
-            ${_treeRow("tree-row-op", `OP ${r.op} <span style="color:var(--muted);font-weight:400;">· pedido ${r.fechaPedido || "—"}</span>${badgeProd}`, qtyLabel, r.pct, { onclick: "toggleTreeNode(this)" })}
+            ${_treeRow("tree-row-op", `OP ${r.op} <span style="color:var(--muted);font-weight:400;">· pedido ${r.fechaPedido || "—"}</span>${badgeProd}${badgeRec}`, qtyLabel, r.pct, { onclick: "toggleTreeNode(this)" })}
             <div class="tree-children collapsed">
               <table class="talla-table">
                 <tr><th>Talla</th><th>Pedido</th><th>A</th><th>B</th><th>C</th><th>Total</th><th>Diferencia</th></tr>
